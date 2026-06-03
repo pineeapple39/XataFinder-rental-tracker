@@ -1,0 +1,1 @@
+POST https://gateway.daft.ie/api/v2/ads/listings?&mediaSizes=size720x480&mediaSizes=size72x52
