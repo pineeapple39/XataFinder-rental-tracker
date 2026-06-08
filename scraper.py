@@ -8,7 +8,7 @@ from pathlib import Path
 from curl_cffi import requests as cf_requests
 from seleniumbase import SB
 
-from config import BOT_TOKEN, CHAT_ID
+from config import BOT_TOKEN  # CHAT_ID is no longer strictly required here
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -22,8 +22,7 @@ logging.basicConfig(
 )
 log = logging.getLogger(__name__)
 
-# Default URL fallback if database setting is empty
-DEFAULT_FALLBACK_URL = "https://www.daft.ie/property-for-rent/dublin?sort=publishDateDesc&rentalPriceMax=3000"
+DEFAULT_FALLBACK_URL = "https://www.daft.ie/property-for-rent/dublin?sort=publishDateDesc&rentalPriceMax=6000"
 
 def db_connect() -> sqlite3.Connection:
     conn = sqlite3.connect(BASE_DIR / "seen.db", timeout=30)
@@ -36,6 +35,11 @@ def db_connect() -> sqlite3.Connection:
     """)
     conn.commit()
     return conn
+
+def get_subscribers(conn: sqlite3.Connection) -> list[int]:
+    """Retrieves all registered user chat IDs from the database."""
+    rows = conn.execute("SELECT chat_id FROM subscribers").fetchall()
+    return [row[0] for row in rows]
 
 def get_target_url(conn: sqlite3.Connection) -> str:
     try:
@@ -90,6 +94,7 @@ def expand_item(item: dict) -> list[dict]:
             "daftShortcode":   unit.get("daftShortcode"),
             "title":           listing.get("title"),
             "price":           unit.get("price", ""),
+            "beds":            unit.get("beds") or unit.get("numBedrooms") or listing.get("beds") or listing.get("numBedrooms"),
             "seoFriendlyPath": listing.get("seoFriendlyPath"),
             "seller":          listing.get("seller", {}),
             "_is_prs_unit":    True,
@@ -98,23 +103,31 @@ def expand_item(item: dict) -> list[dict]:
     return expanded
 
 def parse_price(price_str: str) -> int:
-    """Extracts the integer value from a string like '€2,500 per month'."""
     if not price_str:
-        return 999999  # Safely reject if no price is listed
-        
+        return 999999
     digits = re.sub(r'[^\d]', '', price_str)
     if not digits:
         return 999999
-        
     val = int(digits)
-    
-    # Catch edge cases where rent is listed weekly
     if "week" in price_str.lower() or "pw" in price_str.lower():
-        val = val * 4
-        
+        val = int(val * 4.33)
     return val
 
-def send_alert(listing: dict) -> bool:
+def parse_beds(beds_val) -> int:
+    if isinstance(beds_val, int):
+        return max(1, beds_val)
+    if not beds_val:
+        return 1
+    beds_str = str(beds_val).lower()
+    if "studio" in beds_str:
+        return 1
+    digits = re.sub(r'[^\d]', '', beds_str)
+    if not digits:
+        return 1
+    return max(1, int(digits))
+
+def broadcast_alert(listing: dict, beds: int, ratio: int, chat_ids: list[int]) -> bool:
+    """Sends the alert to all registered users."""
     path   = listing.get("seoFriendlyPath", "")
     url    = f"https://www.daft.ie{path}"
     price  = listing.get("price") or listing.get("abbreviatedPrice") or "Price Hidden"
@@ -123,29 +136,44 @@ def send_alert(listing: dict) -> bool:
     is_prs = "  ⚠️ <i>(PRS Multi-Unit Build)</i>" if listing.get("_is_prs_unit") else ""
 
     text = (
-        f"🔥 <b>NEW LISTING DETECTED!</b>{is_prs}\n\n"
+        f"🔥 <b>VALUE DEAL DETECTED!</b>{is_prs}\n\n"
         f"🏠 <b>{title}</b>\n"
-        f"💶 {price}\n"
+        f"🛏️ {beds} Bed(s)  |  💶 {price}\n"
+        f"📊 <b>Ratio: €{ratio} / bedroom / month</b>\n"
         f"🏢 Agency: {agent}\n\n"
         f"⚡️ <a href='{url}'>Open Listing on Daft →</a>"
     )
     
     telegram_url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
-    try:
-        r = cf_requests.post(
-            telegram_url,
-            data={"chat_id": CHAT_ID, "text": text, "parse_mode": "HTML"},
-            timeout=10,
-        )
-        return r.status_code == 200
-    except Exception:
-        return False
+    
+    success = False
+    for cid in chat_ids:
+        try:
+            r = cf_requests.post(
+                telegram_url,
+                data={"chat_id": cid, "text": text, "parse_mode": "HTML"},
+                timeout=10,
+            )
+            if r.status_code == 200:
+                success = True
+            # Small sleep to protect against global Telegram rate-limiting thresholds
+            time.sleep(0.1)
+        except Exception as e:
+            log.error(f"Failed delivery to user {cid}: {e}")
+            
+    return success
 
 def run() -> None:
-    log.info("── scan interval sync started ──")
+    log.info("── broadcast scan cycle started ──")
     conn = db_connect()
     target_url = get_target_url(conn)
+    subscribers = get_subscribers(conn)
     
+    if not subscribers:
+        log.info("No active subscribers in database. Skipping network scan.")
+        conn.close()
+        return
+
     with SB(uc=True, headless=True, xvfb=True) as sb:
         items = fetch_listings_from_dom(sb, target_url)
         
@@ -163,26 +191,24 @@ def run() -> None:
                 skipped += 1
                 continue
                 
-            # --- HARD PRICE GUARDRAIL ---
             raw_price = listing.get("price") or listing.get("abbreviatedPrice") or ""
-            parsed_value = parse_price(raw_price)
+            parsed_price = parse_price(raw_price)
             
-            if parsed_value > 3000:
-                log.debug(f"Filtered out luxury ad [{lid}]: {raw_price}")
+            raw_beds = listing.get("beds") or listing.get("numBedrooms") or ""
+            parsed_beds = parse_beds(raw_beds)
+            
+            ratio = int(parsed_price / parsed_beds)
+            
+            if ratio > 850:
                 filtered += 1
-                new_ids.append(lid) # Mark it as seen so we don't check it again
+                new_ids.append(lid)
                 continue
             
-            # ----------------------------
-            
-            # If it passes the filter and is new, alert!
-            if send_alert(listing):
-                log.info(f"Notification triggered for brand new listing: {lid} ({raw_price})")
+            if broadcast_alert(listing, parsed_beds, ratio, subscribers):
+                log.info(f"Broadcast completed for entry: {lid}")
                 sent += 1
                 new_ids.append(lid)
-                time.sleep(2)
 
-    # Batch save all found IDs
     if items:
         for item in items:
             for sub in expand_item(item):
@@ -190,8 +216,8 @@ def run() -> None:
                     new_ids.append(str(sub["id"]))
         mark_seen_many(conn, list(set(new_ids)))
 
-    log.info(f"── cycle ended: {sent} notified, {filtered} filtered out, {skipped} skipped unchanged ──")
+    log.info(f"── cycle ended: {sent} broadcasted, {filtered} filtered, {skipped} skipped ──")
     conn.close()
 
 if __name__ == "__main__":
-    run()
+    run() 

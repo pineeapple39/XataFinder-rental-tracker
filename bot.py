@@ -2,19 +2,32 @@ import telebot
 import sqlite3
 from pathlib import Path
 
-BOT_TOKEN = "YOUR_TELEGRAM_BOT_TOKEN" # Or pull from your config/env
+from config import BOT_TOKEN
 
 bot = telebot.TeleBot(BOT_TOKEN)
 DB_PATH = Path(__file__).resolve().parent / "seen.db"
 
 def init_db():
     conn = sqlite3.connect(DB_PATH)
+    # Core settings table
     conn.execute("""
         CREATE TABLE IF NOT EXISTS bot_settings (
             key    TEXT PRIMARY KEY,
             value  TEXT
         )
     """)
+    # NEW: Table to hold everyone who presses start
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS subscribers (
+            chat_id INTEGER PRIMARY KEY
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+def register_user(chat_id):
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute("INSERT OR IGNORE INTO subscribers (chat_id) VALUES (?)", (chat_id,))
     conn.commit()
     conn.close()
 
@@ -32,18 +45,21 @@ def get_current_url():
 
 @bot.message_handler(commands=['start', 'status'])
 def send_status(message):
+    # Automatically save the user's chat ID to the broadcast list
+    register_user(message.chat.id)
+    
     current = get_current_url()
     if current:
-        text = f"🚀 **Daft Alert Bot is Live!**\n\nMonitoring URL:\n`{current}`\n\nPaste a new Daft search URL at any time to change targets."
+        text = f"🚀 **Daft Alert Bot is Live!**\n\nYou are now subscribed to alerts.\n\nMonitoring URL:\n`{current}`"
     else:
-        text = "👋 **Welcome!**\n\nI don't have a target URL yet. Go to Daft.ie, apply your filters/prices/shapes, copy the URL, and paste it here!"
+        text = "👋 **Welcome!**\n\nYou are subscribed! Paste a Daft search URL here to set the target configuration."
     bot.send_message(message.chat.id, text, parse_mode="Markdown")
 
 @bot.message_handler(func=lambda message: "daft.ie/property-for-rent" in message.text)
 def handle_url_drop(message):
-    raw_url = message.text.strip().split("\n")[0] # Grab first line if copy-pasted weirdly
+    register_user(message.chat.id)
+    raw_url = message.text.strip().split("\n")[0]
     
-    # Ensure it forces chronological sorting so new matches hit page 1
     if "sort=publishDateDesc" not in raw_url:
         separator = "&" if "?" in raw_url else "?"
         raw_url = f"{raw_url}{separator}sort=publishDateDesc"
@@ -51,11 +67,11 @@ def handle_url_drop(message):
     update_url(raw_url)
     bot.send_message(
         message.chat.id, 
-        f"✅ **Target Updated!**\n\nI am now tracking your custom search layout. Fresh listings will trigger alerts instantly.",
+        f"✅ **Target Updated for Everyone!**\n\nThe scanning engine has pivoted to your new URL preferences.",
         parse_mode="Markdown"
     )
 
 if __name__ == "__main__":
     init_db()
-    print("🤖 Telegram active monitor online...")
+    print("🤖 Telegram multi-user broadcast monitor online...")
     bot.infinity_polling()
