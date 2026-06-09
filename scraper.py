@@ -58,12 +58,12 @@ def mark_seen_many(conn: sqlite3.Connection, lid_list: list[str]) -> None:
     conn.commit()
 
 def fetch_listings_from_dom(sb: SB, url: str) -> list:
-    log.info(f"Opening browser window for target target viewport: {url}")
+    log.info(f"Opening_browser_window_for_target_target_viewport: {url}")
     try:
         sb.uc_open_with_reconnect(url, reconnect_time=4)
         sb.wait_for_element_present("script#__NEXT_DATA__", timeout=15)
     except Exception as exc:
-        log.error(f"Navigation or Cloudflare clearance failed: {exc}")
+        log.error(f"Navigation_or_Cloudflare_clearance_failed: {exc}")
         return []
 
     try:
@@ -75,7 +75,7 @@ def fetch_listings_from_dom(sb: SB, url: str) -> list:
             listings = page_props.get("searchResult", {}).get("listings", [])
         return listings
     except Exception as e:
-        log.error(f"Failed to read raw state engine from DOM: {e}")
+        log.error(f"Failed_to_read_raw_state_engine_from_DOM: {e}")
         return []
 
 def expand_item(item: dict) -> list[dict]:
@@ -157,14 +157,14 @@ def broadcast_alert(listing: dict, beds: int, ratio: int, chat_ids: list[int]) -
             if r.status_code == 200:
                 success = True
             # Small sleep to protect against global Telegram rate-limiting thresholds
-            time.sleep(0.1)
+            time.sleep(0.2)
         except Exception as e:
             log.error(f"Failed delivery to user {cid}: {e}")
             
     return success
 
 def run() -> None:
-    log.info("── broadcast scan cycle started ──")
+    log.info("── broadcast_scan_cycle_started ──")
     conn = db_connect()
     target_url = get_target_url(conn)
     subscribers = get_subscribers(conn)
