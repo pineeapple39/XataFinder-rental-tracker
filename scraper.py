@@ -220,4 +220,13 @@ def run() -> None:
     conn.close()
 
 if __name__ == "__main__":
-    run() 
+    log.info("🚀 Docker Scraper Engine Activated! Monitoring 24/7...")
+    while True:
+        try:
+            run()
+        except Exception as e:
+            log.error(f"Error encountered during runtime cycle: {e}")
+        
+        # Wait 15 minutes (900 seconds) before checking Daft again
+        log.info("😴 Sleeping for 15 minutes...")
+        time.sleep(900)

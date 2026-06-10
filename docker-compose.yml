@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  telegram_bot:
+    build: .
+    container_name: daft_bot
+    restart: always
+    command: python3 bot.py
+    volumes:
+      - .:/app
+
+  daft_scraper:
+    build: .
+    container_name: daft_scraper
+    restart: always
+    command: python3 scraper.py
+    volumes:
+      - .:/app
