@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 import time
 import random
@@ -23,6 +24,19 @@ logging.basicConfig(
 log = logging.getLogger(__name__)
 
 DEFAULT_FALLBACK_URL = "https://www.daft.ie/property-for-rent/dublin?sort=publishDateDesc&rentalPriceMax=6000"
+
+def get_selenium_proxy() -> str | None:
+    """Parse PROXY=IP:port:login:password into SeleniumBase format login:password@IP:port."""
+    raw = os.getenv("PROXY", "").strip()
+    if not raw:
+        return None
+    parts = raw.split(":")
+    if len(parts) < 4:
+        log.warning("PROXY env invalid (expected IP:port:login:password), ignoring")
+        return None
+    ip, port, login = parts[0], parts[1], parts[2]
+    password = ":".join(parts[3:])
+    return f"{login}:{password}@{ip}:{port}"
 
 def db_connect() -> sqlite3.Connection:
     conn = sqlite3.connect(BASE_DIR / "seen.db", timeout=30)
@@ -57,10 +71,13 @@ def mark_seen_many(conn: sqlite3.Connection, lid_list: list[str]) -> None:
     conn.executemany("INSERT OR IGNORE INTO seen_listings (id) VALUES (?)", ((lid,) for lid in lid_list))
     conn.commit()
 
-def fetch_listings_from_dom(sb: SB, url: str) -> list:
+def fetch_listings_from_dom(sb: SB, url: str, *, use_proxy: bool = False) -> list:
     log.info(f"Opening_browser_window_for_target_target_viewport: {url}")
     try:
-        sb.uc_open_with_reconnect(url, reconnect_time=4)
+        if use_proxy:
+            sb.activate_cdp_mode(url)
+        else:
+            sb.uc_open_with_reconnect(url, reconnect_time=8)
         sb.wait_for_element_present("script#__NEXT_DATA__", timeout=15)
     except Exception as exc:
         log.error(f"Navigation_or_Cloudflare_clearance_failed: {exc}")
@@ -174,8 +191,15 @@ def run() -> None:
         conn.close()
         return
 
-    with SB(uc=True, headless=True, xvfb=True) as sb:
-        items = fetch_listings_from_dom(sb, target_url)
+    proxy = get_selenium_proxy()
+    sb_kwargs = {"uc": True, "headless": True, "xvfb": True}
+    if proxy:
+        sb_kwargs["proxy"] = proxy
+        log.info(f"Using proxy {proxy.rsplit('@', 1)[-1]}")
+
+    with SB(**sb_kwargs) as sb:
+#    with SB(uc=True, headless=False) as sb:
+        items = fetch_listings_from_dom(sb, target_url, use_proxy=bool(proxy))
         
     sent = skipped = filtered = 0
     new_ids = []
@@ -199,7 +223,7 @@ def run() -> None:
             
             ratio = int(parsed_price / parsed_beds)
             
-            if ratio > 850:
+            if ratio > 901:
                 filtered += 1
                 new_ids.append(lid)
                 continue
@@ -220,13 +244,4 @@ def run() -> None:
     conn.close()
 
 if __name__ == "__main__":
-    log.info("🚀 Docker Scraper Engine Activated! Monitoring 24/7...")
-    while True:
-        try:
-            run()
-        except Exception as e:
-            log.error(f"Error encountered during runtime cycle: {e}")
-        
-        # Wait 15 minutes (900 seconds) before checking Daft again
-        log.info("😴 Sleeping for 15 minutes...")
-        time.sleep(900)
+    run() 
