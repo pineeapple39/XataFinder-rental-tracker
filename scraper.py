@@ -192,7 +192,7 @@ def run() -> None:
         return
 
     proxy = get_selenium_proxy()
-    sb_kwargs = {"uc": True, "headless": True, "xvfb": True}
+    sb_kwargs = {"uc": True, "xvfb": True}
     if proxy:
         sb_kwargs["proxy"] = proxy
         log.info(f"Using proxy {proxy.rsplit('@', 1)[-1]}")
