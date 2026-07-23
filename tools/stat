@@ -1,7 +1,7 @@
 #!/bin/bash
 dir=$(pwd)
 cd ~/daft-alert
-LASTRUN_FILE=".lastrun"
+LASTRUN_FILE="data/.lastrun"
 
 # 1. Read the last run date and time. Default to the past if file doesn't exist.
 if [ -f "$LASTRUN_FILE" ]; then
@@ -31,7 +31,7 @@ awk -v ld="$last_date" -v lt="$last_time" '
         print "Matches filtered:            " filtered+0
         print "Seen matches (Skipped):       " skipped+0
     }
-' ~/daft-alert/scraper.log
+' ~/daft-alert/logs/scraper.log
 
 # 3. Update the lastrun file with the exact matching format (including milliseconds)
 date +'%Y-%m-%d %H:%M:%S,%3N' > "$LASTRUN_FILE"
