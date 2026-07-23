@@ -17,7 +17,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s  %(levelname)s  %(message)s",
     handlers=[
-        logging.FileHandler(BASE_DIR / "scraper.log"),
+        logging.FileHandler(BASE_DIR / "logs/scraper.log"),
         logging.StreamHandler(),
     ],
 )
@@ -39,7 +39,7 @@ def get_selenium_proxy() -> str | None:
     return f"{login}:{password}@{ip}:{port}"
 
 def db_connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(BASE_DIR / "seen.db", timeout=30)
+    conn = sqlite3.connect(BASE_DIR / "data/seen.db", timeout=30)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS seen_listings (

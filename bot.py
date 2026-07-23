@@ -5,7 +5,7 @@ from pathlib import Path
 from config import BOT_TOKEN
 
 bot = telebot.TeleBot(BOT_TOKEN)
-DB_PATH = Path(__file__).resolve().parent / "seen.db"
+DB_PATH = Path(__file__).resolve().parent / "data/seen.db"
 
 def init_db():
     conn = sqlite3.connect(DB_PATH)
