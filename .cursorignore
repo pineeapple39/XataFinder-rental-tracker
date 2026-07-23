@@ -1,4 +1,0 @@
-.env
-*.db
-cron.log
-scraper.log
