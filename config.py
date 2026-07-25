@@ -1,8 +1,17 @@
 import os
 import re
+from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv()
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
+LOG_DIR = BASE_DIR / "logs"
+DB_PATH = DATA_DIR / "seen.db"
+
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
@@ -12,18 +21,17 @@ API_URL = (
     "?mediaSizes=size720x480&mediaSizes=size72x52"
 )
 
-# ── Filters ───────────────────────────────────────────────────────────────────
+# ── Filters (legacy) ──────────────────────────────────────────────────────────
 MAX_PRICE = 2500
 MIN_BEDS = 2
 MAX_BEDS = 2
 
-# Case-insensitive, matched against listing["title"]
 ALLOWED_AREAS = [
     "dublin 4", "dublin 6", "ranelagh", "rathmines",
     "ballsbridge", "donnybrook", "sandymount", "ringsend",
 ]
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
+# ── Helpers (legacy) ────────────────────────────────────────────────────────────
 def parse_price(price_val) -> int | None:
     """Extract integer from strings like 'From €2,315 per month' or raw ints."""
     if isinstance(price_val, (int, float)):
@@ -40,7 +48,6 @@ def parse_beds(beds_val) -> list[int]:
         return [int(beds_val)]
     if not beds_val:
         return []
-    
     beds_str = str(beds_val).strip().lower()
     if beds_str == "studio":
         return [0]

@@ -1,11 +1,7 @@
 import telebot
 import sqlite3
-from pathlib import Path
 
-from config import BOT_TOKEN
-
-bot = telebot.TeleBot(BOT_TOKEN)
-DB_PATH = Path(__file__).resolve().parent / "data/seen.db"
+from config import BOT_TOKEN, DB_PATH
 
 def init_db():
     conn = sqlite3.connect(DB_PATH)
@@ -69,6 +65,26 @@ def handle_url_drop(message):
         message.chat.id, 
         f"✅ **Target Updated for Everyone!**\n\nThe scanning engine has pivoted to your new URL preferences.",
         parse_mode="Markdown"
+    )
+
+def update_myhome_url(url_str):
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute(
+        "INSERT OR REPLACE INTO bot_settings (key, value) VALUES ('myhome_target_url', ?)",
+        (url_str,),
+    )
+    conn.commit()
+    conn.close()
+
+@bot.message_handler(func=lambda message: "myhome.ie/rentals/" in message.text)
+def handle_myhome_url_drop(message):
+    register_user(message.chat.id)
+    raw_url = message.text.strip().split("\n")[0]
+    update_myhome_url(raw_url)
+    bot.send_message(
+        message.chat.id,
+        "✅ **MyHome Target Updated!**\n\nThe MyHome scanner will use your new search URL.",
+        parse_mode="Markdown",
     )
 
 if __name__ == "__main__":

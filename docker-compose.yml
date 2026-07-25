@@ -13,6 +13,14 @@ services:
     build: .
     container_name: daft_scraper
     restart: always
-    command: python3 scraper.py
+    command: python3 -m scrapers.daft_scraper
+    volumes:
+      - .:/app
+
+  myhome_scraper:
+    build: .
+    container_name: myhome_scraper
+    restart: always
+    command: python3 -m scrapers.myhome_scraper
     volumes:
       - .:/app
