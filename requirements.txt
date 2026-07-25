@@ -1,0 +1,4 @@
+pyTelegramBotAPI
+curl-cffi
+seleniumbase
+python-dotenv

@@ -1,26 +1,11 @@
-version: '3.8'
-
 services:
   telegram_bot:
     build: .
     container_name: daft_bot
-    restart: always
+    restart: unless-stopped
     command: python3 bot.py
     volumes:
-      - .:/app
-
-  daft_scraper:
-    build: .
-    container_name: daft_scraper
-    restart: always
-    command: python3 -m scrapers.daft_scraper
-    volumes:
-      - .:/app
-
-  myhome_scraper:
-    build: .
-    container_name: myhome_scraper
-    restart: always
-    command: python3 -m scrapers.myhome_scraper
-    volumes:
-      - .:/app
+      - ./data:/app/data
+      - ./logs:/app/logs
+    env_file: .env
+    image: xatafinder
