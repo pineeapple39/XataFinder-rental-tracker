@@ -35,6 +35,15 @@ def fetch_listings_from_dom(sb: SB, url: str, *, use_proxy: bool = False) -> lis
             sb.activate_cdp_mode(url)
         else:
             sb.uc_open_with_reconnect(url, reconnect_time=8)
+
+        sb.sleep(4)
+        log.info("Attempting turnstile click regardless of detection")
+        try:
+            sb.uc_gui_click_captcha()
+        except Exception as click_exc:
+            log.warning("uc_gui_click_captcha raised (may be harmless): %s", click_exc)
+        sb.sleep(3)
+
         sb.wait_for_element_present("script#__NEXT_DATA__", timeout=15)
     except Exception as exc:
         log.error("Navigation or Cloudflare clearance failed: %s", exc)
