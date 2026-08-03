@@ -3,6 +3,8 @@ import sqlite3
 
 from config import BOT_TOKEN, DB_PATH
 
+bot = telebot.TeleBot(BOT_TOKEN)
+
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     # Core settings table
