@@ -9,3 +9,11 @@ services:
       - ./logs:/app/logs
     env_file: .env
     image: xatafinder
+  daft_scraper:
+    build: .
+    container_name: daft_scraper
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    env_file: .env
+    image: xatafinder

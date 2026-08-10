@@ -27,7 +27,6 @@ def get_target_url(conn: sqlite3.Connection) -> str:
     except sqlite3.OperationalError:
         return DEFAULT_FALLBACK_URL
 
-
 def fetch_listings_from_dom(sb: SB, url: str, *, use_proxy: bool = False) -> list:
     log.info("Opening browser for Daft target: %s", url)
     try:
@@ -36,17 +35,24 @@ def fetch_listings_from_dom(sb: SB, url: str, *, use_proxy: bool = False) -> lis
         else:
             sb.uc_open_with_reconnect(url, reconnect_time=8)
 
-        sb.sleep(4)
-        log.info("Attempting turnstile click regardless of detection")
-        try:
-            sb.uc_gui_click_captcha()
-        except Exception as click_exc:
-            log.warning("uc_gui_click_captcha raised (may be harmless): %s", click_exc)
-        sb.sleep(3)
+        sb.sleep(6)
+        for attempt in range(2):
+            log.info("Attempting turnstile click (try %d)", attempt + 1)
+            try:
+                sb.uc_gui_click_captcha()
+            except Exception as click_exc:
+                log.warning("uc_gui_click_captcha raised (may be harmless): %s", click_exc)
+            sb.sleep(4)
+            if sb.is_element_present("script#__NEXT_DATA__"):
+                break
 
         sb.wait_for_element_present("script#__NEXT_DATA__", timeout=15)
     except Exception as exc:
         log.error("Navigation or Cloudflare clearance failed: %s", exc)
+        try:
+            sb.save_screenshot("/app/logs/last_failure.png")
+        except Exception:
+            pass
         return []
 
     try:
@@ -60,7 +66,6 @@ def fetch_listings_from_dom(sb: SB, url: str, *, use_proxy: bool = False) -> lis
     except Exception as exc:
         log.error("Failed to read __NEXT_DATA__ from DOM: %s", exc)
         return []
-
 
 def expand_item(item: dict) -> list[dict]:
     listing = item.get("listing", item)

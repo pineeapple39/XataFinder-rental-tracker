@@ -9,10 +9,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # 2. OS-level dependencies Chrome needs to actually run headless, plus xvfb
 #    for the virtual display SeleniumBase's xvfb=True expects.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        wget \
-        curl \
-        unzip \
-        xvfb \
+        wget curl unzip xvfb gnupg xauth python3-tk scrot \
         libnss3 \
         libatk-bridge2.0-0 \
         libcups2 \

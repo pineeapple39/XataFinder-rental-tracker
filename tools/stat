@@ -31,7 +31,7 @@ awk -v ld="$last_date" -v lt="$last_time" '
         print "Matches filtered:            " filtered+0
         print "Seen matches (Skipped):       " skipped+0
     }
-' ~/daft-alert/logs/scraper.log
+' ~/daft-alert/logs/daft_scraper.log
 
 # 3. Update the lastrun file with the exact matching format (including milliseconds)
 date +'%Y-%m-%d %H:%M:%S,%3N' > "$LASTRUN_FILE"
