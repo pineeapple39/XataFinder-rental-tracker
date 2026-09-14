@@ -3,6 +3,7 @@ import sqlite3
 
 from seleniumbase import SB
 
+from config import LOG_DIR
 from scrapers.common import (
     already_seen,
     db_connect,
@@ -36,8 +37,8 @@ def fetch_listings_from_dom(sb: SB, url: str, *, use_proxy: bool = False) -> lis
             sb.uc_open_with_reconnect(url, reconnect_time=8)
 
         sb.sleep(6)
-        for attempt in range(2):
-            log.info("Attempting turnstile click (try %d)", attempt + 1)
+        for attempt in range(1, 4):
+            log.info("Turnstile click attempt %d/3", attempt)
             try:
                 sb.uc_gui_click_captcha()
             except Exception as click_exc:
@@ -46,11 +47,18 @@ def fetch_listings_from_dom(sb: SB, url: str, *, use_proxy: bool = False) -> lis
             if sb.is_element_present("script#__NEXT_DATA__"):
                 break
 
+        try:
+            sb.save_screenshot(str((LOG_DIR / "last_turnstile.png").resolve()))
+            log.info("Post-turnstile screenshot saved to logs/last_turnstile.png")
+        except Exception as ss_exc:
+            log.warning("Failed to save turnstile screenshot: %s", ss_exc)
+
         sb.wait_for_element_present("script#__NEXT_DATA__", timeout=15)
     except Exception as exc:
         log.error("Navigation or Cloudflare clearance failed: %s", exc)
         try:
-            sb.save_screenshot("/app/logs/last_failure.png")
+            sb.save_screenshot(str((LOG_DIR / "last_failure.png").resolve()))
+            log.info("Failure screenshot saved to logs/last_failure.png")
         except Exception:
             pass
         return []
