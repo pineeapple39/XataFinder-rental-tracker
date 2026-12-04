@@ -4,7 +4,7 @@ A self-hosted rental-listing tracker for the Irish market. It watches **Daft.ie*
 
 I built it while looking for a place to live in Dublin, where good listings are gone within hours. It still runs for a friend.
 
-> Personal, non-commercial project. Much of the code is AI-generated; I assembled the pieces, deployed the project and debugged it with AI help.
+> Personal, non-commercial project. Built with AI assistance (Claude, Cursor). I designed the architecture, assembled the pieces, and deployed and debugged it myself.
 
 ## How it works
 
