@@ -2,9 +2,9 @@
 
 A self-hosted rental-listing tracker for the Irish market. It watches **Daft.ie** and **MyHome.ie** searches, filters new listings by price per bedroom, and sends matches to subscribers through a **Telegram bot**, usually within minutes of a listing going live.
 
-I built it while looking for a place to live in Dublin, where good listings are gone within hours. It found my current home, and it still runs for a friend.
+I built it while looking for a place to live in Dublin, where good listings are gone within hours. It still runs for a friend.
 
-> Personal, non-commercial project. Built with AI assistance (Claude, Cursor). I designed the architecture, assembled the pieces, and deployed and debugged it myself.
+> Personal, non-commercial project. Much of the code is AI-generated; I assembled the pieces, deployed the project and debugged it with AI help.
 
 ## How it works
 
